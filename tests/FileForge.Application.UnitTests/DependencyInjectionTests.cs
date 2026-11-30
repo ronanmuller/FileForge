@@ -5,6 +5,7 @@ using FileForge.Domain.Interfaces;
 using FileForge.Mediator;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using FileForge.Mediator.Behaviors;
 
 namespace FileForge.Application.UnitTests;
 
@@ -20,7 +21,16 @@ public class DependencyInjectionTests
             .Select(d => d.ImplementationType)
             .ToList();
 
-        Assert.Equal([typeof(LoggingBehavior<,>), typeof(AuthorizationBehavior<,>), typeof(ValidationBehavior<,>)], behaviors);
+        Type[] esperado =
+         [
+             typeof(TracingBehavior<,>),
+            typeof(MetricsBehavior<,>),
+            typeof(LoggingBehavior<,>),
+            typeof(AuthorizationBehavior<,>),
+            typeof(ValidationBehavior<,>)
+         ];
+
+        Assert.Equal(esperado, behaviors);
     }
 
     [Fact]

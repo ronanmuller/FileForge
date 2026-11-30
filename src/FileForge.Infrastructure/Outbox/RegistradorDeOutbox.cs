@@ -4,6 +4,7 @@ using FileForge.Infrastructure.Persistence;
 using FileForge.SharedKernel.Abstractions;
 using FileForge.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
+using System.Diagnostics;
 
 namespace FileForge.Infrastructure.Outbox;
 
@@ -17,7 +18,7 @@ internal sealed class RegistradorDeOutbox(FileForgeDbContext dbContext, IDateTim
     public void RegistrarEventos()
     {
         var agora = relogio.UtcNow;
-
+        var traceParent = Activity.Current?.Id;
         // ToList antes de iterar: adicionar OutboxMessage altera o ChangeTracker.
         var agregados = dbContext.ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified)
@@ -30,10 +31,11 @@ internal sealed class RegistradorDeOutbox(FileForgeDbContext dbContext, IDateTim
             foreach (var evento in agregado.DomainEvents.OfType<IEventoDeIntegracao>())
             {
                 dbContext.OutboxMessages.Add(new OutboxMessage(
-                    Guid.NewGuid(),
-                    evento.GetType().Name,
-                    JsonSerializer.Serialize(evento, evento.GetType()),
-                    agora));
+                     Guid.NewGuid(),
+                     evento.GetType().Name,
+                     JsonSerializer.Serialize(evento, evento.GetType()),
+                     agora,
+                     traceParent));
             }
 
             agregado.ClearDomainEvents();

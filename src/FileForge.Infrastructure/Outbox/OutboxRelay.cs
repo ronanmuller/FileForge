@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
+using FileForge.SharedKernel.Diagnostics;
 
 namespace FileForge.Infrastructure.Outbox;
 
@@ -47,6 +49,8 @@ internal sealed class OutboxRelay(
         var db = escopo.ServiceProvider.GetRequiredService<FileForgeDbContext>();
         var publicador = escopo.ServiceProvider.GetRequiredService<IMensagePublicador>();
 
+        var inicioLote = Stopwatch.GetTimestamp();
+
         var lote = await db.OutboxMessages
             .Where(m => m.PublicadaEmUtc == null)
             .OrderBy(m => m.CriadaEmUtc)
@@ -54,23 +58,47 @@ internal sealed class OutboxRelay(
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        if (lote.Count == 0)
+            return 0;
+
         var publicadas = 0;
+
         foreach (var mensagem in lote)
         {
+            ActivityContext.TryParse(mensagem.TraceParent, traceState: null, isRemote: true, out var parentContext);
+
+            using var activity = FileForgeTelemetry.ActivitySource.StartActivity(
+                $"Outbox Publish {mensagem.Tipo}",
+                ActivityKind.Producer,
+                parentContext);
+
+            activity?.SetTag("messaging.system", "rabbitmq");
+            activity?.SetTag("messaging.message.id", mensagem.Id.ToString());
+            activity?.SetTag("messaging.message.type", mensagem.Tipo);
+
             try
             {
                 await publicador.PublicarAsync(mensagem, cancellationToken).ConfigureAwait(false);
                 mensagem.MarcarPublicada(relogio.UtcNow);
                 publicadas++;
+
+                FileForgeTelemetry.OutboxMensagensPublicadas.Add(1, new TagList { { "tipo", mensagem.Tipo } });
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 mensagem.RegistrarFalha();
                 logger.FalhaNaPublicacao(ex, mensagem.Id, mensagem.Tipo);
+
+                activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+                activity?.AddException(ex);
+
+                FileForgeTelemetry.OutboxMensagensFalhas.Add(1, new TagList { { "tipo", mensagem.Tipo } });
             }
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        FileForgeTelemetry.OutboxLoteDuracaoMs.Record(Stopwatch.GetElapsedTime(inicioLote).TotalMilliseconds);
         return publicadas;
     }
 }

@@ -8,12 +8,13 @@ public sealed class OutboxMessage
 {
     private OutboxMessage() { }
 
-    public OutboxMessage(Guid id, string tipo, string conteudo, DateTime criadaEmUtc)
+    public OutboxMessage(Guid id, string tipo, string conteudo, DateTime criadaEmUtc, string? traceParent = null)
     {
         Id = id;
         Tipo = tipo;
         Conteudo = conteudo;
         CriadaEmUtc = criadaEmUtc;
+        TraceParent = traceParent;
     }
 
     public Guid Id { get; private set; }
@@ -22,6 +23,7 @@ public sealed class OutboxMessage
     public DateTime CriadaEmUtc { get; private set; }
     public DateTime? PublicadaEmUtc { get; private set; }
     public int Tentativas { get; private set; }
+    public string? TraceParent { get; private set; }
 
     public bool Pendente => PublicadaEmUtc is null;
 

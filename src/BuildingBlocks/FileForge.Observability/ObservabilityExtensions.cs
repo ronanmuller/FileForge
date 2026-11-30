@@ -50,6 +50,7 @@ public static class ObservabilityExtensions
             {
                 metrics
                     .AddMeter(FileForgeTelemetry.MeterName)
+                    .AddMeter(MediatorTelemetry.MeterName)
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation();
 

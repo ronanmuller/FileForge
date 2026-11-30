@@ -37,6 +37,21 @@ Cliente ──► API ──► (Outbox) ──► Broker ──► Worker ─�
 
 ---
 
+## 🚀 Como executar localmente
+
+### Pré-requisitos
+* [.NET 9 SDK](https://dotnet.microsoft.com/download)
+* [Docker Desktop](https://www.docker.com/products/docker-desktop/) em execução
+
+### 1. Configurar credenciais locais (`user-secrets`)
+Por segurança, nenhuma senha é armazenada no código-fonte. Configure os parâmetros no `user-secrets` do `FileForge.AppHost`:
+
+```bash
+dotnet user-secrets set "Parameters:postgres-password" "FileForge@Dev123" --project src/FileForge.AppHost
+dotnet user-secrets set "Parameters:rabbitmq-user" "fileforge" --project src/FileForge.AppHost
+dotnet user-secrets set "Parameters:rabbitmq-password" "FileForge@Dev123" --project src/FileForge.AppHost
+```
+
 ## 🏦 Domínio fictício: Extrato de Transações Financeiras
 
 ### Linguagem ubíqua
@@ -174,10 +189,11 @@ src/
   Core/
     FileForge.Domain            ✅ aggregates, VOs, specifications, eventos (SolicitacaoArquivoCriada e ArquivoGerado como IEventoDeIntegracao), interfaces de repositório
     FileForge.Application       ✅ casos de uso (Criar/Obter/Concluir/Reprocessar), behaviors (Logging, Autorização, Validação), IUsuarioAtual, IEventBus
-  FileForge.Infrastructure      ✅ DbContext (PostgreSQL), UnitOfWork, repositórios, migrations, Outbox (RegistradorDeOutbox, OutboxRelay, OutboxLog)
-  FileForge.Api                 ⏳
-  FileForge.Worker              ⏳
-  FileForge.AppHost             ⏳ .NET Aspire
+  src/
+    FileForge.Api                 ✅ Endpoints de solicitações, ProblemDetails (RFC 9457), Health Checks
+    FileForge.Worker              ⏳
+    FileForge.AppHost             ✅ .NET Aspire (PostgreSQL 17, RabbitMQ, volumes persistentes, user-secrets)
+   FileForge.Infrastructure      ✅ DbContext (PostgreSQL), UnitOfWork, repositórios, migrations, Outbox (RegistradorDeOutbox, OutboxRelay, OutboxLog)  
 tests/
   FileForge.Mediator.UnitTests      ✅
   FileForge.SharedKernel.UnitTests  ✅

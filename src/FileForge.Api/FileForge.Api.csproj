@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\FileForge.Application\FileForge.Application.csproj" />
+    <ProjectReference Include="..\FileForge.Infrastructure\FileForge.Infrastructure.csproj" />
+    <ProjectReference Include="..\BuildingBlocks\FileForge.Observability\FileForge.Observability.csproj" />
+  </ItemGroup>
+
+</Project>

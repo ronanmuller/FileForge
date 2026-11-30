@@ -29,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<ITransacaoRepository, TransacaoRepository>();
         services.AddScoped<ISolicitacaoArquivoRepository, SolicitacaoArquivoRepository>();
         services.AddScoped<IContaRepository, ContaRepository>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IDateTimeProvider, SystemDateTimeProvider>();
 
         return services;
     }

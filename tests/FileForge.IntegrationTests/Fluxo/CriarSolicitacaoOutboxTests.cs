@@ -5,11 +5,14 @@ using FileForge.Domain.Models;
 using FileForge.Domain.ValueObjects;
 using FileForge.Infrastructure;
 using FileForge.Infrastructure.Persistence;
+using FileForge.IntegrationTests.Fluxo;
 using FileForge.Mediator;
 using FileForge.SharedKernel.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using AppCriarSolicitacaoCommand = FileForge.Application.Solicitacoes.Criar.CriarSolicitacaoCommand;
+using System.Diagnostics;
+using FileForge.Mediator.Behaviors;
 
 namespace FileForge.IntegrationTests.Fluxo;
 
@@ -24,6 +27,19 @@ public sealed class CriarSolicitacaoOutboxTests() : PostgresFixture("fileforge_t
     {
         var clienteId = ClienteId.Novo();
         var data = new DateOnly(2025, 1, 10);
+
+        Activity? spanDoMediator = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == MediatorTelemetry.ActivitySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.OperationName == $"Mediator {typeof(AppCriarSolicitacaoCommand).Name}")
+                    spanDoMediator = activity;
+            }
+        };
+        ActivitySource.AddActivityListener(listener);
 
         await using var provedor = CriarProvedorComoCliente(clienteId);
         await using (var escopo = provedor.CreateAsyncScope())
@@ -43,6 +59,9 @@ public sealed class CriarSolicitacaoOutboxTests() : PostgresFixture("fileforge_t
         var mensagem = Assert.Single(await db.OutboxMessages.AsNoTracking().ToListAsync());
         Assert.Equal(nameof(SolicitacaoArquivoCriada), mensagem.Tipo);
         Assert.True(mensagem.Pendente);
+        Assert.NotNull(spanDoMediator);
+        Assert.Equal(spanDoMediator.Id, mensagem.TraceParent);
+        Assert.StartsWith("00-", mensagem.TraceParent);
     }
 
     [Fact]

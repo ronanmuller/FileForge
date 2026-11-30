@@ -1,7 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <PackageReference Include="NetArchTest.Rules" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\FileForge.SharedKernel\FileForge.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\Core\FileForge.Application\FileForge.Application.csproj" />
     <ProjectReference Include="..\..\src\FileForge.Infrastructure\FileForge.Infrastructure.csproj" />
   </ItemGroup>

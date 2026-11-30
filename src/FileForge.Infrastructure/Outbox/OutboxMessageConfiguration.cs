@@ -22,6 +22,8 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
 
         builder.Property(x => x.CriadaEmUtc).IsRequired();
         builder.Property(x => x.Tentativas).IsRequired();
+        builder.Property(x => x.TraceParent)
+            .HasMaxLength(128);
 
         builder.HasIndex(x => x.CriadaEmUtc)
             .HasDatabaseName("ix_outbox_pendentes")

@@ -2,6 +2,7 @@ using FileForge.Application.Behaviors;
 using FileForge.Mediator;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using FileForge.Mediator.Behaviors;
 
 namespace FileForge.Application;
 
@@ -22,14 +23,18 @@ public static class DependencyInjection
         var assembly = typeof(DependencyInjection).Assembly;
 
         services.AddMediator(cfg => cfg
-            .RegisterHandlersFromAssembly(assembly)
-            // Ordem = de fora para dentro:
-            // 1. Logging mede e registra tudo (inclusive acesso negado e validação).
-            // 2. Autorização antes da validação: quem não pode, nem descobre quais campos são válidos.
-            // 3. Validação de formato antes do handler.
-            .AddOpenBehavior(typeof(LoggingBehavior<,>))
-            .AddOpenBehavior(typeof(AuthorizationBehavior<,>))
-            .AddOpenBehavior(typeof(ValidationBehavior<,>)));
+             .RegisterHandlersFromAssembly(assembly)
+             // Ordem = de fora para dentro:
+             // 1. Tracing abre o Span antes do Logging para todos os logs herdarem o SpanId.
+             // 2. Metrics mede o tempo total do pipeline (incluindo log, auth e validação).
+             // 3. Logging mede e registra tudo (inclusive acesso negado e validação).
+             // 4. Autorização antes da validação: quem não pode, nem descobre quais campos são válidos.
+             // 5. Validação de formato antes do handler.
+             .AddOpenBehavior(typeof(TracingBehavior<,>))
+             .AddOpenBehavior(typeof(MetricsBehavior<,>))
+             .AddOpenBehavior(typeof(LoggingBehavior<,>))
+             .AddOpenBehavior(typeof(AuthorizationBehavior<,>))
+             .AddOpenBehavior(typeof(ValidationBehavior<,>)));
 
         services.AddValidatorsFromAssembly(assembly, ServiceLifetime.Scoped, includeInternalTypes: true);
 

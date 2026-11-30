@@ -2,6 +2,9 @@ using System.Reflection;
 using FileForge.Domain.Erros;
 using FileForge.SharedKernel.Domain;
 using NetArchTest.Rules;
+using FileForge.Infrastructure.Persistence;
+using FileForge.Mediator;
+using FileForge.Domain.Models;
 
 namespace FileForge.ArchitectureTests;
 
@@ -93,6 +96,28 @@ public class ArquiteturaTests
         Assert.Contains("Conta", Entidades.Select(t => t.Name));
         Assert.Contains("Dinheiro", ValueObjects.Select(t => t.Name));
         Assert.Contains("ArquivoGerado", Eventos.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void NucleoEInfraestrutura_NaoDevemDependerDeObservabilityOuOpenTelemetry()
+    {
+        var assembliesProtegidos = new[]
+        {
+            typeof(Entity<>).Assembly,                      // FileForge.SharedKernel
+            typeof(IMediator).Assembly,                     // FileForge.Mediator
+            typeof(Cliente).Assembly,                       // FileForge.Domain
+            typeof(Application.DependencyInjection).Assembly, // FileForge.Application
+            typeof(FileForgeDbContext).Assembly             // FileForge.Infrastructure
+        };
+
+        var resultado = Types.InAssemblies(assembliesProtegidos)
+            .ShouldNot()
+            .HaveDependencyOnAny("FileForge.Observability", "OpenTelemetry")
+            .GetResult();
+
+        Assert.True(
+            resultado.IsSuccessful,
+            $"Tipos acoplados indevidamente à observabilidade: {string.Join(", ", resultado.FailingTypeNames ?? [])}");
     }
 
     private static bool IsInitOnly(MethodInfo setter) =>
