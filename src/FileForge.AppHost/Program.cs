@@ -9,6 +9,7 @@ var rabbitPassword = builder.AddParameter("rabbitmq-password", secret: true);
 
 var postgres = builder.AddPostgres("postgres", password: postgresPassword)
     .WithImageTag("17")
+    .WithHostPort(5432)
     .WithDataVolume("fileforge-postgres-data")
     .AddDatabase("fileforge");
 

@@ -52,8 +52,8 @@ internal sealed class SolicitacaoArquivoConfiguration : IEntityTypeConfiguration
         $"status IN ({string.Join(", ", SolicitacaoArquivo.StatusAtivos.Select(s => $"'{s}'"))})";
 
     /// <summary>
-    /// Usado apenas na hidrataÃ§Ã£o do EF para reconstruir <see cref="DataReferencia"/> sem depender do relÃ³gio da aplicaÃ§Ã£o.
-    /// Como o valor jÃ¡ veio persistido, qualquer data &lt;= hoje UTC Ã© vÃ¡lida.
+    /// Usado apenas na hidratação do EF para reconstruir <see cref="DataReferencia"/> sem depender do relógio da aplicação.
+    /// Como o valor já veio persistido, qualquer data &lt;= hoje UTC é válida.
     /// </summary>
     private sealed class RelogioDePersistencia : FileForge.SharedKernel.Abstractions.IDateTimeProvider
     {

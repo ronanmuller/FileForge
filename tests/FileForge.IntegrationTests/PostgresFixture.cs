@@ -7,18 +7,24 @@ using FileForge.SharedKernel.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Testcontainers.PostgreSql;
 
 namespace FileForge.IntegrationTests;
 
 /// <summary>
-/// Base dos testes de integração contra PostgreSQL. A connection string vem da variável
-/// <c>FILEFORGE_TEST_CONN</c> (sem senha no código). Cada classe usa um banco próprio, informado
-/// pelo construtor, para que um <c>EnsureDeleted</c> nunca apague o banco de outra classe em paralelo.
+/// Base dos testes de integração contra PostgreSQL. Sobe um container <c>postgres:17</c> efêmero via Testcontainers,
+/// independente do AppHost, para funcionar igual na máquina local e na pipeline. Cada classe usa um banco próprio,
+/// informado pelo construtor, para que um <c>EnsureDeleted</c> nunca apague o banco de outra classe em paralelo.
 /// </summary>
 public abstract class PostgresFixture(string nomeDoBanco) : IAsyncLifetime
 {
-    private const string _variavelConexao = "FILEFORGE_TEST_CONN";
-    private const string _conexaoLocal = "Host=localhost;Port=5432;Username=fileforge;Password=fileforge";
+    private static readonly PostgreSqlContainer Container = new PostgreSqlBuilder("postgres:17")
+        .WithDatabase("fileforge")
+        .WithUsername("fileforge")
+        .Build();
+
+    private static readonly SemaphoreSlim Inicializacao = new(1, 1);
+    private static bool _iniciado;
 
     protected ServiceProvider Provider { get; private set; } = null!;
     protected RelogioTeste Relogio { get; } = new();
@@ -26,6 +32,7 @@ public abstract class PostgresFixture(string nomeDoBanco) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        await GarantirContainerAsync();
         var conexao = ConexaoAtual;
         Provider = new ServiceCollection()
             .AddInfrastructure(conexao)
@@ -57,10 +64,29 @@ public abstract class PostgresFixture(string nomeDoBanco) : IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
+    private static async Task GarantirContainerAsync()
+    {
+        await Inicializacao.WaitAsync();
+        try
+        {
+            if (_iniciado)
+                return;
+
+            await Container.StartAsync();
+            _iniciado = true;
+        }
+        finally
+        {
+            Inicializacao.Release();
+        }
+    }
+
     private static string ConexaoDeTeste(string nomeDoBanco)
     {
-        var baseConexao = Environment.GetEnvironmentVariable(_variavelConexao) ?? _conexaoLocal;
-        var builder = new Npgsql.NpgsqlConnectionStringBuilder(baseConexao) { Database = nomeDoBanco };
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder(Container.GetConnectionString())
+        {
+            Database = nomeDoBanco
+        };
         return builder.ConnectionString;
     }
 }
