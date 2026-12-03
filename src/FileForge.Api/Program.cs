@@ -7,6 +7,7 @@ using FileForge.Infrastructure.Persistence;
 using FileForge.Observability;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +26,8 @@ builder.Services
     .AddApplication()
     .AddInfrastructure(connectionString);
 
+builder.Services.AddOpenApi();
+
 var app = builder.Build();
 
 // 4. Aplica migrations automaticamente em desenvolvimento (subida via Aspire)
@@ -33,6 +36,11 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<FileForgeDbContext>();
     await db.Database.MigrateAsync();
+    await DatabaseSeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<ILogger<Program>>(), quantidadeDeTransacoes: 200_000);
+
+    app.MapOpenApi();
+    app.MapScalarApiReference();
+    app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
 }
 
 // 5. Endpoints de saúde e negócio
